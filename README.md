@@ -77,3 +77,5 @@ The included workflow builds only a debug APK. It does not sign a Play Store rel
 ## Privacy in this prototype
 
 No microphone permission, Internet permission, accessibility service, contacts permission, or overlay permission is requested. The IME does not inspect surrounding text. It only sends characters the user types or the fixed test phrase the user explicitly taps.
+=======
+# voxscribe-keyboard
