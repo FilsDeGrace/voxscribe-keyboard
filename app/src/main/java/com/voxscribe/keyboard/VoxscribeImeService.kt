@@ -215,11 +215,11 @@ class VoxscribeImeService : InputMethodService() {
         }
     }
 
-    private fun keyButton(textValue: String, fill: Int, text: Int, size: Float): Button = Button(this).apply {
-        text = textValue
+    private fun keyButton(textValue: String, fill: Int, textColor: Int, size: Float): Button = Button(this).apply {
+        this.text = textValue
         isAllCaps = false
         textSize = size
-        setTextColor(text)
+        setTextColor(textColor)
         typeface = Typeface.DEFAULT
         minHeight = dp(42)
         minimumHeight = dp(42)
