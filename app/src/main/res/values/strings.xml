@@ -1,5 +1,6 @@
 <resources>
-    <string name="app_name">Voxscribe Keyboard</string>
-    <string name="ime_name">Voxscribe</string>
+    <string name="app_name">Voxscribe</string>
+    <string name="ime_name">Voxscribe Keyboard</string>
     <string name="subtype_english">English (US)</string>
+    <string name="keyboard_voice_status">VOICE INPUT · NEXT</string>
 </resources>

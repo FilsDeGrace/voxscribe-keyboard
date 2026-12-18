@@ -6,17 +6,17 @@ import android.graphics.drawable.GradientDrawable
 import android.inputmethodservice.InputMethodService
 import android.text.InputType
 import android.view.Gravity
-import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 
 /**
- * Minimal system IME proof of concept.
- * It deliberately does not request microphone access or collect typed text.
+ * Native Android keyboard foundation for Voxscribe.
+ * This version intentionally does not request microphone access or collect typed text.
  */
 class VoxscribeImeService : InputMethodService() {
     private val green = Color.rgb(23, 98, 77)
@@ -24,14 +24,15 @@ class VoxscribeImeService : InputMethodService() {
     private val muted = Color.rgb(105, 120, 111)
     private val keyBackground = Color.WHITE
     private var caps = false
+    private var symbolMode = false
     private var secureEditor = false
-    private var voiceDemoButton: Button? = null
+    private var sampleButton: Button? = null
     private var secureNotice: TextView? = null
 
     override fun onCreateInputView(): View {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(7), dp(7), dp(7), dp(8))
+            setPadding(dp(7), dp(6), dp(7), dp(8))
             setBackgroundColor(Color.rgb(239, 243, 238))
         }
 
@@ -39,87 +40,60 @@ class VoxscribeImeService : InputMethodService() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
+        header.addView(ImageView(this).apply {
+            setImageResource(R.drawable.voxscribe_mark)
+            contentDescription = "Voxscribe"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+        }, LinearLayout.LayoutParams(dp(27), dp(27)).apply {
+            marginEnd = dp(7)
+        })
         header.addView(TextView(this).apply {
             text = "VOXSCRIBE"
-            textSize = 13f
+            textSize = 12f
             setTextColor(green)
             setTypeface(typeface, Typeface.BOLD)
             letterSpacing = 0.08f
-        }, LinearLayout.LayoutParams(0, dp(38), 1f))
+        }, LinearLayout.LayoutParams(0, dp(36), 1f))
         header.addView(TextView(this).apply {
-            text = "KEYBOARD · POC"
-            textSize = 10f
+            text = "VOICE INPUT · NEXT"
+            textSize = 9f
             setTextColor(muted)
             setTypeface(typeface, Typeface.BOLD)
+            letterSpacing = 0.03f
         })
         root.addView(header)
 
         secureNotice = TextView(this).apply {
-            text = "Voice capture is disabled in secure fields."
-            textSize = 12f
+            text = "Sample insertion is disabled in secure fields."
+            textSize = 11f
             setTextColor(Color.rgb(155, 75, 40))
-            setPadding(dp(5), dp(4), dp(5), dp(4))
+            setPadding(dp(5), dp(3), dp(5), dp(3))
             visibility = View.GONE
         }
         root.addView(secureNotice)
 
-        val demoRow = LinearLayout(this).apply {
+        val actionRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        voiceDemoButton = keyButton("Insert test transcript", green, Color.WHITE, 14f).apply {
-            setOnClickListener { insertDemoTranscript() }
+        sampleButton = keyButton("Insert sample text", green, Color.WHITE, 13f).apply {
+            setOnClickListener { insertSampleText() }
         }
-        demoRow.addView(voiceDemoButton, LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+        actionRow.addView(sampleButton, LinearLayout.LayoutParams(0, dp(43), 1f).apply {
             marginEnd = dp(5)
         })
-        demoRow.addView(keyButton("Next keyboard", Color.WHITE, ink, 12f).apply {
+        actionRow.addView(keyButton("Next keyboard", Color.WHITE, ink, 11f).apply {
             setOnClickListener {
                 if (!switchToNextInputMethod(false)) {
                     Toast.makeText(this@VoxscribeImeService, "No other enabled keyboard found.", Toast.LENGTH_SHORT).show()
                 }
             }
-        }, LinearLayout.LayoutParams(dp(116), dp(44)))
-        root.addView(demoRow)
+        }, LinearLayout.LayoutParams(dp(112), dp(43)))
+        root.addView(actionRow)
 
-        addKeyRow(root, listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"))
-        addKeyRow(root, listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"), horizontalInset = 12)
-
-        val third = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        third.addView(keyButton("⇧", Color.rgb(221, 229, 221), ink, 17f).apply {
-            setOnClickListener { caps = !caps; updateLetterKeys(root) }
-        }, keyParams(1.35f))
-        listOf("z", "x", "c", "v", "b", "n", "m").forEach { key ->
-            third.addView(letterButton(key), keyParams(1f))
-        }
-        third.addView(keyButton("⌫", Color.rgb(221, 229, 221), ink, 17f).apply {
-            setOnClickListener { currentInputConnection?.deleteSurroundingText(1, 0) }
-        }, keyParams(1.35f))
-        root.addView(third)
-
-        val bottom = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        bottom.addView(keyButton("?123", Color.rgb(221, 229, 221), ink, 12f).apply {
-            setOnClickListener { Toast.makeText(this@VoxscribeImeService, "Number and symbol layout is planned for the next keyboard pass.", Toast.LENGTH_SHORT).show() }
-        }, keyParams(1.4f))
-        bottom.addView(keyButton(",", keyBackground, ink, 17f).apply {
-            setOnClickListener { commit(",") }
-        }, keyParams(0.8f))
-        bottom.addView(keyButton("English (US)", keyBackground, muted, 12f).apply {
-            setOnClickListener { commit(" ") }
-        }, keyParams(4.6f))
-        bottom.addView(keyButton(".", keyBackground, ink, 17f).apply {
-            setOnClickListener { commit(".") }
-        }, keyParams(0.8f))
-        bottom.addView(keyButton("↵", Color.rgb(221, 229, 221), ink, 17f).apply {
-            setOnClickListener { handleEnter() }
-        }, keyParams(1.4f))
-        root.addView(bottom)
+        val keyArea = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        root.addView(keyArea)
+        renderKeys(keyArea)
 
         updateSecureFieldUi()
         return root
@@ -144,41 +118,98 @@ class VoxscribeImeService : InputMethodService() {
     }
 
     private fun updateSecureFieldUi() {
-        voiceDemoButton?.apply {
+        sampleButton?.apply {
             isEnabled = !secureEditor
             alpha = if (secureEditor) 0.45f else 1f
-            text = if (secureEditor) "Voice disabled in secure field" else "Insert test transcript"
+            text = if (secureEditor) "Disabled in secure field" else "Insert sample text"
         }
         secureNotice?.visibility = if (secureEditor) View.VISIBLE else View.GONE
     }
 
-    private fun insertDemoTranscript() {
+    private fun insertSampleText() {
         if (secureEditor) {
-            Toast.makeText(this, "Voice input is disabled in secure fields.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Sample insertion is disabled in secure fields.", Toast.LENGTH_SHORT).show()
             return
         }
         val inserted = currentInputConnection?.commitText("This text was inserted by Voxscribe. ", 1) == true
         Toast.makeText(
             this,
-            if (inserted) "Text inserted at the cursor." else "Could not reach the text field. Copy or try again.",
+            if (inserted) "Text inserted at the cursor." else "Could not reach the text field. Try again.",
             Toast.LENGTH_SHORT
         ).show()
+    }
+
+    private fun renderKeys(target: LinearLayout) {
+        target.removeAllViews()
+        if (!symbolMode) {
+            addKeyRow(target, listOf("q", "w", "e", "r", "t", "y", "u", "i", "o", "p"))
+            addKeyRow(target, listOf("a", "s", "d", "f", "g", "h", "j", "k", "l"), horizontalInset = 12)
+
+            val third = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            third.addView(keyButton("⇧", Color.rgb(221, 229, 221), ink, 16f).apply {
+                setOnClickListener { caps = !caps; updateLetterKeys(target) }
+            }, keyParams(1.35f))
+            listOf("z", "x", "c", "v", "b", "n", "m").forEach { key ->
+                third.addView(letterButton(key, target), keyParams(1f))
+            }
+            third.addView(backspaceButton(), keyParams(1.35f))
+            target.addView(third)
+        } else {
+            addKeyRow(target, listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "0"))
+            addKeyRow(target, listOf("@", "#", "\$", "%", "&", "-", "+", "(", ")", "/"))
+
+            val third = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER
+            }
+            third.addView(keyButton("ABC", Color.rgb(221, 229, 221), ink, 12f).apply {
+                setOnClickListener { symbolMode = false; renderKeys(target) }
+            }, keyParams(1.35f))
+            listOf("*", "\"", "'", ":", ";", "!", "?").forEach { key ->
+                third.addView(keyButton(key, keyBackground, ink, 16f).apply {
+                    setOnClickListener { commit(key) }
+                }, keyParams(1f))
+            }
+            third.addView(backspaceButton(), keyParams(1.35f))
+            target.addView(third)
+        }
+
+        val bottom = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        bottom.addView(keyButton(if (symbolMode) "ABC" else "?123", Color.rgb(221, 229, 221), ink, 12f).apply {
+            setOnClickListener { symbolMode = !symbolMode; renderKeys(target) }
+        }, keyParams(1.35f))
+        bottom.addView(keyButton(",", keyBackground, ink, 16f).apply {
+            setOnClickListener { commit(",") }
+        }, keyParams(0.8f))
+        bottom.addView(keyButton("English (US)", keyBackground, muted, 11f).apply {
+            setOnClickListener { commit(" ") }
+        }, keyParams(4.5f))
+        bottom.addView(keyButton(".", keyBackground, ink, 16f).apply {
+            setOnClickListener { commit(".") }
+        }, keyParams(0.8f))
+        bottom.addView(keyButton("↵", Color.rgb(221, 229, 221), ink, 16f).apply {
+            setOnClickListener { handleEnter() }
+        }, keyParams(1.35f))
+        target.addView(bottom)
     }
 
     private fun addKeyRow(root: LinearLayout, keys: List<String>, horizontalInset: Int = 0) {
         val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            if (horizontalInset > 0) {
-                setPadding(dp(horizontalInset), 0, dp(horizontalInset), 0)
-            }
+            if (horizontalInset > 0) setPadding(dp(horizontalInset), 0, dp(horizontalInset), 0)
         }
-        keys.forEach { key -> row.addView(letterButton(key), keyParams(1f)) }
+        keys.forEach { key -> row.addView(letterButton(key, root), keyParams(1f)) }
         root.addView(row)
     }
 
     private fun updateLetterKeys(root: LinearLayout) {
-        // Refresh text labels without rebuilding the active input view.
         fun update(view: View) {
             if (view is Button && view.tag is String) {
                 val value = view.tag as String
@@ -190,14 +221,26 @@ class VoxscribeImeService : InputMethodService() {
         update(root)
     }
 
-    private fun letterButton(letter: String): Button = keyButton(
+    private fun letterButton(letter: String, keyRoot: LinearLayout): Button = keyButton(
         if (caps) letter.uppercase() else letter,
         keyBackground,
         ink,
         17f
     ).apply {
         tag = letter
-        setOnClickListener { commit(if (caps) letter.uppercase() else letter) }
+        setOnClickListener {
+            commit(if (caps) letter.uppercase() else letter)
+            if (caps) {
+                caps = false
+                updateLetterKeys(keyRoot)
+            }
+        }
+    }
+
+    private fun backspaceButton(): Button = keyButton("⌫", Color.rgb(221, 229, 221), ink, 17f).apply {
+        setOnClickListener {
+            currentInputConnection?.deleteSurroundingText(1, 0)
+        }
     }
 
     private fun commit(value: String) {
@@ -206,9 +249,10 @@ class VoxscribeImeService : InputMethodService() {
 
     private fun handleEnter() {
         val info = currentInputEditorInfo
-        val inputClass = info?.inputType?.and(InputType.TYPE_MASK_CLASS)
+        val inputClass = (info?.inputType ?: 0) and InputType.TYPE_MASK_CLASS
         val isMultiLine = ((info?.inputType ?: 0) and InputType.TYPE_TEXT_FLAG_MULTI_LINE) != 0
-        if (isMultiLine || inputClass == InputType.TYPE_CLASS_TEXT && info?.imeOptions?.and(EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0) {
+        val noEnterAction = ((info?.imeOptions ?: 0) and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+        if (isMultiLine || inputClass == InputType.TYPE_CLASS_TEXT && noEnterAction) {
             commit("\n")
         } else {
             sendDefaultEditorAction(false)
@@ -232,6 +276,7 @@ class VoxscribeImeService : InputMethodService() {
             setStroke(dp(1), Color.rgb(229, 234, 228))
         }
         stateListAnimator = null
+        elevation = 0f
     }
 
     private fun keyParams(weight: Float) = LinearLayout.LayoutParams(0, dp(43), weight).apply {

@@ -1,0 +1,7 @@
+<resources>
+    <color name="brand_green">#17624D</color>
+    <color name="brand_green_dark">#104B3B</color>
+    <color name="paper">#F4F6F1</color>
+    <color name="ink">#1F2B25</color>
+    <color name="muted">#69786F</color>
+</resources>
